@@ -16,6 +16,18 @@ OFFICIAL_DOCS_URL = "https://docs.hyper3d.ai/en"
 KEYCHAIN_API_SERVICE = "hyper3d-business"
 KEYCHAIN_OAUTH_SERVICE = "hyper3d-business-oauth"
 KEYCHAIN_OAUTH_ACCOUNT = "api.hyper3d.com"
+TRUTHY_ENV_VALUES = frozenset({"1", "true", "yes"})
+
+
+def env_str(name: str, default: str) -> str:
+    """Read a non-empty trimmed string from the environment, falling back to default."""
+    value = os.getenv(name, "").strip()
+    return value or default
+
+
+def env_flag(name: str) -> bool:
+    """Return True when an environment flag is explicitly enabled (1/true/yes)."""
+    return os.getenv(name, "").strip().lower() in TRUTHY_ENV_VALUES
 
 OAUTH_CLIENT_ID = "https://hyper3d.ai/oauth_cimd/cli.json"
 OAUTH_SCOPES = "rodin:generate rodin:read account:read offline_access"
@@ -104,6 +116,14 @@ class ServerConfig:
     connect_timeout: float = DEFAULT_CONNECT_TIMEOUT
     read_timeout: float = DEFAULT_READ_TIMEOUT
 
+    @classmethod
+    def from_env(cls) -> ServerConfig:
+        """Resolve runtime settings using optional environment overrides."""
+        return cls(
+            keychain_api_service=env_str("RODIN_KEYCHAIN_SERVICE", KEYCHAIN_API_SERVICE),
+            keychain_oauth_service=env_str("RODIN_KEYCHAIN_OAUTH_SERVICE", KEYCHAIN_OAUTH_SERVICE),
+        )
+
     def output_dir(self, override: str | None = None) -> Path:
         raw = override.strip() if isinstance(override, str) and override.strip() else os.getenv("RODIN_OUTPUT_DIR", DEFAULT_OUTPUT_DIR)
         return Path(raw).expanduser().resolve()
@@ -117,19 +137,35 @@ class ApiKeyProvider:
         service: str = KEYCHAIN_API_SERVICE,
         env_var: str = "RODIN_API_KEY",
         keychain_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+        *,
+        keychain_only: bool = False,
     ) -> None:
         self._service = service
         self._env_var = env_var
         self._runner = keychain_runner
+        self._keychain_only = keychain_only
         self._cached: str | None = None
 
+    @property
+    def service(self) -> str:
+        return self._service
+
+    @property
+    def keychain_only(self) -> bool:
+        return self._keychain_only
+
+    @staticmethod
+    def _has_keychain() -> bool:
+        return os.name == "posix" and Path("/usr/bin/security").exists()
+
     def get(self) -> str:
-        env_val = os.getenv(self._env_var, "").strip()
-        if env_val:
-            return env_val
+        if not self._keychain_only:
+            env_val = os.getenv(self._env_var, "").strip()
+            if env_val:
+                return env_val
         if self._cached:
             return self._cached
-        if os.name == "posix" and Path("/usr/bin/security").exists():
+        if self._has_keychain():
             result = self._runner(
                 ["/usr/bin/security", "find-generic-password", "-s", self._service, "-w"],
                 capture_output=True,
@@ -140,6 +176,11 @@ class ApiKeyProvider:
             if result.returncode == 0 and result.stdout.strip():
                 self._cached = result.stdout.strip()
                 return self._cached
+        if self._keychain_only:
+            raise RuntimeError(
+                f"Missing Business API key: store item '{self._service}' in macOS Keychain "
+                "(RODIN_KEYCHAIN_ONLY is enabled; environment fallback is disabled)."
+            )
         raise RuntimeError(
             f"Missing Business API key: set {self._env_var} or store item "
             f"'{self._service}' in macOS Keychain."

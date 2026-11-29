@@ -8,7 +8,7 @@ from typing import Any, Callable
 from mcp.server import MCPServer
 
 from . import SERVER_NAME, VERSION
-from .config import ApiKeyProvider, ServerConfig
+from .config import ApiKeyProvider, ServerConfig, env_flag
 from .job_store import JobStore
 from .oauth_bridge import Hyper3DOAuthBridge, KeychainOrFileTokenStore, TokenStore
 from .rest_client import RodinRestClient
@@ -45,8 +45,11 @@ def create_server(
     resolve_dns: bool = True,
 ) -> ServerBundle:
     """Wire all dependencies explicitly without hidden global singletons."""
-    cfg = config or ServerConfig()
-    keys = key_provider or ApiKeyProvider(service=cfg.keychain_api_service)
+    cfg = config or ServerConfig.from_env()
+    keys = key_provider or ApiKeyProvider(
+        service=cfg.keychain_api_service,
+        keychain_only=env_flag("RODIN_KEYCHAIN_ONLY"),
+    )
     jobs = job_store or JobStore()
     store = token_store or KeychainOrFileTokenStore(
         service=cfg.keychain_oauth_service,

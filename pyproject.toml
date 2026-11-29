@@ -9,10 +9,25 @@ description = "Unofficial local MCP server for the Hyper3D Rodin Business REST A
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.12"
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "hyper3d",
+    "rodin",
+    "3d",
+    "3d-generation",
+    "claude-code",
+    "codex",
+]
 dependencies = [
     "mcp>=2,<3",
     "requests>=2.32,<3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/BipoXDXD/rodin-business-mcp"
+Repository = "https://github.com/BipoXDXD/rodin-business-mcp"
+Issues = "https://github.com/BipoXDXD/rodin-business-mcp/issues"
 
 [project.scripts]
 rodin-business-mcp = "rodin_business_mcp.__main__:main"

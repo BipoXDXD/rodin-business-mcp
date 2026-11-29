@@ -82,6 +82,25 @@ src/rodin_business_mcp/
 
 ## Setup
 
+Requires Python **3.12+**.
+
+### Quick Install
+
+**Option 1 — Run directly from GitHub with `uvx` (zero manual setup):**
+
+```bash
+uvx --from git+https://github.com/BipoXDXD/rodin-business-mcp.git rodin-business-mcp
+```
+
+**Option 2 — Install globally / in an environment with `pip`:**
+
+```bash
+pip install git+https://github.com/BipoXDXD/rodin-business-mcp.git
+rodin-business-mcp
+```
+
+**Option 3 — Local `git clone` + `.venv` (for development or pinned local runs):**
+
 ```bash
 git clone https://github.com/BipoXDXD/rodin-business-mcp.git
 cd rodin-business-mcp
@@ -90,19 +109,140 @@ python3 -m venv .venv
 .venv/bin/python -W error -m unittest discover -s tests -v
 ```
 
-### Business API Key
+### Credentials
 
-Store in macOS Keychain (`hyper3d-business`):
+#### Business API Key
+
+Store in macOS Keychain (`hyper3d-business` by default):
 
 ```bash
 security add-generic-password -s hyper3d-business -a "$(id -un)" -w
 ```
 
-Or export `RODIN_API_KEY` in the MCP server's environment (env takes precedence over Keychain).
+Or pass `RODIN_API_KEY` in the MCP server's environment (`RODIN_API_KEY` takes precedence over Keychain unless `RODIN_KEYCHAIN_ONLY=1` is set).
 
-### Optional OAuth 2.1 Login
+#### Optional OAuth 2.1 Login
 
-Inside your MCP client, run `rodin_oauth_login` to authorize via browser Device Flow (`https://api.hyper3d.com/api/grant/oauth`). Credentials are saved to macOS Keychain (`hyper3d-business-oauth`) or `~/.config/rodin-business-mcp/oauth.json` (`0600`) on Linux.
+Inside your MCP client, run `rodin_oauth_login` to authorize via browser Device Flow (`https://api.hyper3d.com/api/grant/oauth`). Credentials are saved to macOS Keychain (`hyper3d-business-oauth` by default) or `~/.config/rodin-business-mcp/oauth.json` (`0600`) on Linux.
+
+### Claude Code
+
+**CLI (`claude mcp add`):**
+
+```bash
+# Using macOS Keychain (recommended on macOS)
+claude mcp add --transport stdio rodin-business -- \
+  uvx --from git+https://github.com/BipoXDXD/rodin-business-mcp.git rodin-business-mcp
+
+# Or with RODIN_API_KEY in the server environment (macOS / Linux / Windows)
+claude mcp add --transport stdio rodin-business -e RODIN_API_KEY=your-api-key -- \
+  uvx --from git+https://github.com/BipoXDXD/rodin-business-mcp.git rodin-business-mcp
+```
+
+**Project-scoped `.mcp.json`** (safe to commit — no hardcoded secrets):
+
+```json
+{
+  "mcpServers": {
+    "rodin-business": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/BipoXDXD/rodin-business-mcp.git",
+        "rodin-business-mcp"
+      ],
+      "env": {
+        "RODIN_OUTPUT_DIR": "~/Downloads/Hyper3D"
+      }
+    }
+  }
+}
+```
+
+**User-scoped `~/.claude.json`** (local clone + `.venv` example):
+
+```json
+{
+  "mcpServers": {
+    "rodin-business": {
+      "type": "stdio",
+      "command": "/path/to/rodin-business-mcp/.venv/bin/python",
+      "args": ["/path/to/rodin-business-mcp/server.py"],
+      "env": {
+        "RODIN_API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+### OpenAI Codex
+
+**CLI (`codex mcp add`):**
+
+```bash
+# Using macOS Keychain (recommended on macOS)
+codex mcp add rodin-business -- \
+  uvx --from git+https://github.com/BipoXDXD/rodin-business-mcp.git rodin-business-mcp
+
+# Or with RODIN_API_KEY in the server environment
+codex mcp add rodin-business --env RODIN_API_KEY=your-api-key -- \
+  uvx --from git+https://github.com/BipoXDXD/rodin-business-mcp.git rodin-business-mcp
+```
+
+**`~/.codex/config.toml`** (including isolated macOS Keychain mode with `RODIN_KEYCHAIN_SERVICE` and `RODIN_KEYCHAIN_ONLY`):
+
+```toml
+[mcp_servers.rodin-business]
+command = "uvx"
+args = [
+  "--from",
+  "git+https://github.com/BipoXDXD/rodin-business-mcp.git",
+  "rodin-business-mcp",
+]
+
+[mcp_servers.rodin-business.env]
+RODIN_KEYCHAIN_SERVICE = "hyper3d-business"
+RODIN_KEYCHAIN_ONLY = "1"
+RODIN_OUTPUT_DIR = "~/Downloads/Hyper3D"
+```
+
+> If you prefer a local clone instead of `uvx`, set `command = "/path/to/rodin-business-mcp/.venv/bin/python"` and `args = ["/path/to/rodin-business-mcp/server.py"]`.
+
+### Other MCP Clients (Antigravity, Claude Desktop, Cursor)
+
+Add the server to your client's MCP configuration file (`mcp_config.json` in Antigravity, `claude_desktop_config.json` in Claude Desktop, or `.cursor/mcp.json` in Cursor):
+
+```json
+{
+  "mcpServers": {
+    "rodin-business": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/BipoXDXD/rodin-business-mcp.git",
+        "rodin-business-mcp"
+      ],
+      "env": {
+        "RODIN_OUTPUT_DIR": "~/Downloads/Hyper3D"
+      }
+    }
+  }
+}
+```
+
+For a local `.venv` checkout, replace `"command"` / `"args"` with `"/path/to/rodin-business-mcp/.venv/bin/python"` and `["/path/to/rodin-business-mcp/server.py"]`.
+
+### Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `RODIN_API_KEY` | *(unset)* | Hyper3D Business REST API v2 key. Takes precedence over macOS Keychain unless `RODIN_KEYCHAIN_ONLY` is enabled. |
+| `RODIN_OUTPUT_DIR` | `~/Downloads/Hyper3D` | Default local directory for downloaded 3D assets and generated images. |
+| `RODIN_KEYCHAIN_SERVICE` | `hyper3d-business` | macOS Keychain service name used to look up the Business API key. |
+| `RODIN_KEYCHAIN_OAUTH_SERVICE` | `hyper3d-business-oauth` | macOS Keychain service name used to store optional OAuth 2.1 tokens. |
+| `RODIN_KEYCHAIN_ONLY` | `false` | When set to `1`, `true`, or `yes`, forces Business API key lookup exclusively from macOS Keychain and ignores `RODIN_API_KEY`. |
 
 ## License
 
